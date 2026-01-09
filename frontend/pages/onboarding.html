@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Your Profile - FitGenius</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo">💪 FitGenius</div>
+        </div>
+    </nav>
+
+    <div class="onboarding-container">
+        <div class="container">
+            <div class="onboarding-progress">
+                <div class="progress-step active" id="step1-indicator">
+                    <div class="step-number">1</div>
+                    <div class="step-label">Strengths</div>
+                </div>
+                <div class="progress-line"></div>
+                <div class="progress-step" id="step2-indicator">
+                    <div class="step-number">2</div>
+                    <div class="step-label">Focus Areas</div>
+                </div>
+                <div class="progress-line"></div>
+                <div class="progress-step" id="step3-indicator">
+                    <div class="step-number">3</div>
+                    <div class="step-label">Get Started</div>
+                </div>
+            </div>
+
+            <!-- Step 1: Strongest Muscles -->
+            <div id="step1" class="onboarding-step active">
+                <div class="onboarding-card">
+                    <h1>What are your strongest muscle groups?</h1>
+                    <p class="subtitle">Select the muscle groups where you feel most confident</p>
+                    
+                    <div id="strengthMuscles" class="muscle-grid loading">
+                        <p>Loading muscle groups...</p>
+                    </div>
+                    
+                    <div class="selected-items">
+                        <h3>Selected (<span id="strengthCount">0</span>):</h3>
+                        <div id="selectedStrengths" class="tags-container">
+                            <p class="empty-message">Select muscle groups above</p>
+                        </div>
+                    </div>
+                    
+                    <div class="onboarding-actions">
+                        <button onclick="skipStep()" class="btn-secondary">Skip</button>
+                        <button onclick="nextStep()" class="btn-primary">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Weakest Muscles -->
+            <div id="step2" class="onboarding-step">
+                <div class="onboarding-card">
+                    <h1>What areas do you want to focus on?</h1>
+                    <p class="subtitle">Select muscle groups you'd like to improve</p>
+                    
+                    <div id="weaknessMuscles" class="muscle-grid">
+                        <!-- Will be populated dynamically -->
+                    </div>
+                    
+                    <div class="selected-items">
+                        <h3>Selected (<span id="weaknessCount">0</span>):</h3>
+                        <div id="selectedWeaknesses" class="tags-container">
+                            <p class="empty-message">Select muscle groups above</p>
+                        </div>
+                    </div>
+                    
+                    <div class="onboarding-actions">
+                        <button onclick="prevStep()" class="btn-secondary">Back</button>
+                        <button onclick="nextStep()" class="btn-primary">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Complete -->
+            <div id="step3" class="onboarding-step">
+                <div class="onboarding-card">
+                    <div class="complete-icon">✅</div>
+                    <h1>You're All Set!</h1>
+                    <p class="subtitle">We'll recommend exercises based on your profile</p>
+                    
+                    <div class="summary-grid">
+                        <div class="summary-card">
+                            <h3>💪 Strengths</h3>
+                            <div id="summaryStrengths" class="tags-container">
+                                <p class="empty-message">None selected</p>
+                            </div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>🎯 Focus Areas</h3>
+                            <div id="summaryWeaknesses" class="tags-container">
+                                <p class="empty-message">None selected</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="onboarding-actions">
+                        <button onclick="prevStep()" class="btn-secondary">Back</button>
+                        <button onclick="completeOnboarding()" class="btn-primary btn-large">Start Training!</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        let currentStep = 1;
+        let allMuscles = [];
+        let selectedStrengths = new Set();
+        let selectedWeaknesses = new Set();
+
+        // Load muscles
+        async function loadMuscles() {
+            try {
+                const response = await fetch('/api/exercises/muscles');
+                if (response.ok) {
+                    const data = await response.json();
+                    allMuscles = data.muscles;
+                    renderMuscleGrid('strengthMuscles', 'strength');
+                    renderMuscleGrid('weaknessMuscles', 'weakness');
+                }
+            } catch (error) {
+                console.error('Error loading muscles:', error);
+            }
+        }
+
+        function renderMuscleGrid(containerId, type) {
+            const container = document.getElementById(containerId);
+            container.className = 'muscle-grid';
+            container.innerHTML = allMuscles.map(muscle => `
+                <button class="muscle-button" onclick="toggleMuscle('${muscle}', '${type}')">
+                    ${muscle}
+                </button>
+            `).join('');
+        }
+
+        function toggleMuscle(muscle, type) {
+            const set = type === 'strength' ? selectedStrengths : selectedWeaknesses;
+            
+            if (set.has(muscle)) {
+                set.delete(muscle);
+            } else {
+                set.add(muscle);
+            }
+            
+            updateUI(type);
+        }
+
+        function updateUI(type) {
+            if (type === 'strength') {
+                document.getElementById('strengthCount').textContent = selectedStrengths.size;
+                const container = document.getElementById('selectedStrengths');
+                if (selectedStrengths.size > 0) {
+                    container.innerHTML = Array.from(selectedStrengths).map(m => 
+                        `<span class="tag">${m} <button onclick="toggleMuscle('${m}', 'strength')" class="tag-remove">×</button></span>`
+                    ).join('');
+                } else {
+                    container.innerHTML = '<p class="empty-message">Select muscle groups above</p>';
+                }
+                
+                // Update button states
+                document.querySelectorAll('#strengthMuscles .muscle-button').forEach(btn => {
+                    const muscle = btn.textContent.trim();
+                    btn.classList.toggle('selected', selectedStrengths.has(muscle));
+                });
+            } else {
+                document.getElementById('weaknessCount').textContent = selectedWeaknesses.size;
+                const container = document.getElementById('selectedWeaknesses');
+                if (selectedWeaknesses.size > 0) {
+                    container.innerHTML = Array.from(selectedWeaknesses).map(m => 
+                        `<span class="tag">${m} <button onclick="toggleMuscle('${m}', 'weakness')" class="tag-remove">×</button></span>`
+                    ).join('');
+                } else {
+                    container.innerHTML = '<p class="empty-message">Select muscle groups above</p>';
+                }
+                
+                // Update button states
+                document.querySelectorAll('#weaknessMuscles .muscle-button').forEach(btn => {
+                    const muscle = btn.textContent.trim();
+                    btn.classList.toggle('selected', selectedWeaknesses.has(muscle));
+                });
+            }
+        }
+
+        function nextStep() {
+            if (currentStep < 3) {
+                document.getElementById(`step${currentStep}`).classList.remove('active');
+                document.getElementById(`step${currentStep}-indicator`).classList.add('completed');
+                currentStep++;
+                document.getElementById(`step${currentStep}`).classList.add('active');
+                document.getElementById(`step${currentStep}-indicator`).classList.add('active');
+                
+                if (currentStep === 3) {
+                    updateSummary();
+                }
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) {
+                document.getElementById(`step${currentStep}`).classList.remove('active');
+                document.getElementById(`step${currentStep}-indicator`).classList.remove('active');
+                currentStep--;
+                document.getElementById(`step${currentStep}`).classList.add('active');
+                document.getElementById(`step${currentStep}-indicator`).classList.remove('completed');
+            }
+        }
+
+        function skipStep() {
+            nextStep();
+        }
+
+        function updateSummary() {
+            const strengthsContainer = document.getElementById('summaryStrengths');
+            const weaknessesContainer = document.getElementById('summaryWeaknesses');
+            
+            if (selectedStrengths.size > 0) {
+                strengthsContainer.innerHTML = Array.from(selectedStrengths).map(m => 
+                    `<span class="tag">${m}</span>`
+                ).join('');
+            } else {
+                strengthsContainer.innerHTML = '<p class="empty-message">None selected</p>';
+            }
+            
+            if (selectedWeaknesses.size > 0) {
+                weaknessesContainer.innerHTML = Array.from(selectedWeaknesses).map(m => 
+                    `<span class="tag">${m}</span>`
+                ).join('');
+            } else {
+                weaknessesContainer.innerHTML = '<p class="empty-message">None selected</p>';
+            }
+        }
+
+        async function completeOnboarding() {
+            try {
+                // Save strengths
+                for (const muscle of selectedStrengths) {
+                    await fetch('/api/user/strengths', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({ muscle })
+                    });
+                }
+                
+                // Save weaknesses
+                for (const muscle of selectedWeaknesses) {
+                    await fetch('/api/user/weaknesses', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({ muscle })
+                    });
+                }
+                
+                // Redirect to dashboard
+                window.location.href = 'dashboard.html';
+            } catch (error) {
+                console.error('Error completing onboarding:', error);
+                alert('Failed to save your preferences. Please try again.');
+            }
+        }
+
+        loadMuscles();
+    </script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - FitGenius</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo"><a href="../index.html">💪 FitGenius</a></div>
+            <div class="nav-links">
+                <span id="userGreeting"></span>
+                <a href="dashboard.html">Dashboard</a>
+                <a href="profile.html">Profile</a>
+                <a href="exercises.html">Exercises</a>
+                <a href="workouts.html">Workouts</a>
+                <a href="#" id="logoutBtn" class="btn-nav">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <div class="container">
+            <div class="dashboard-header">
+                <h1>Welcome Back, <span id="userName"></span>!</h1>
+                <p class="subtitle">Here's your fitness overview</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">🎯</div>
+                    <h3>Fitness Level</h3>
+                    <p id="fitnessLevel" class="stat-value">-</p>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💪</div>
+                    <h3>Focus Areas</h3>
+                    <p id="focusCount" class="stat-value">-</p>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📋</div>
+                    <h3>Recommended Exercises</h3>
+                    <p id="exerciseCount" class="stat-value">-</p>
+                </div>
+            </div>
+
+            <div class="dashboard-section">
+                <h2>Your Focus Areas</h2>
+                <div id="weaknessesList" class="tags-container">
+                    <p class="loading">Loading...</p>
+                </div>
+                <a href="profile.html" class="btn-secondary">Manage Focus Areas</a>
+            </div>
+
+            <div class="dashboard-section">
+                <h2>Quick Actions</h2>
+                <div class="quick-actions">
+                    <a href="exercises.html" class="action-card">
+                        <div class="action-icon">🏋️</div>
+                        <h3>View Exercises</h3>
+                        <p>Browse your personalized recommendations</p>
+                    </a>
+                    <a href="profile.html" class="action-card">
+                        <div class="action-icon">⚙️</div>
+                        <h3>Update Profile</h3>
+                        <p>Adjust your fitness level and goals</p>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        // Check authentication
+        checkAuth();
+
+        async function loadDashboard() {
+            try {
+                // Load profile
+                const profileRes = await fetch('/api/user/profile', {
+                    credentials: 'include'
+                });
+                
+                if (profileRes.ok) {
+                    const profile = await profileRes.json();
+                    document.getElementById('userName').textContent = profile.name;
+                    document.getElementById('userGreeting').textContent = `Hi, ${profile.name.split(' ')[0]}`;
+                    document.getElementById('fitnessLevel').textContent = profile.fitness_level || 'Not Set';
+                    document.getElementById('focusCount').textContent = profile.weaknesses.length || 0;
+                    
+                    // Display weaknesses
+                    const weaknessesList = document.getElementById('weaknessesList');
+                    if (profile.weaknesses.length > 0) {
+                        weaknessesList.innerHTML = profile.weaknesses.map(w => 
+                            `<span class="tag">${w}</span>`
+                        ).join('');
+                    } else {
+                        weaknessesList.innerHTML = '<p>No focus areas set. <a href="profile.html">Add some</a> to get personalized recommendations.</p>';
+                    }
+                }
+                
+                // Load recommendations count
+                const recRes = await fetch('/api/exercises/recommendations', {
+                    credentials: 'include'
+                });
+                
+                if (recRes.ok) {
+                    const data = await recRes.json();
+                    let totalExercises = 0;
+                    data.recommendations.forEach(r => {
+                        totalExercises += r.top_exercises.length;
+                    });
+                    document.getElementById('exerciseCount').textContent = totalExercises;
+                }
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+            e.preventDefault();
+            await fetch('/api/auth/logout', {
+                method: 'POST',
+                credentials: 'include'
+            });
+            window.location.href = '../index.html';
+        });
+
+        loadDashboard();
+    </script>
+</body>
+</html>

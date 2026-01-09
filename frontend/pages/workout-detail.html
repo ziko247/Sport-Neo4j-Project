@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workout - FitGenius</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo"><a href="../index.html">💪 FitGenius</a></div>
+            <div class="nav-links">
+                <span id="userGreeting"></span>
+                <a href="dashboard.html">Dashboard</a>
+                <a href="exercises.html">Exercises</a>
+                <a href="workouts.html">Workouts</a>
+                <a href="#" id="logoutBtn" class="btn-nav">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="workout-detail-container">
+        <div class="container">
+            <div class="back-link">
+                <a href="workouts.html">← Back to Workouts</a>
+            </div>
+
+            <div class="workout-detail-header">
+                <div>
+                    <h1 id="workoutName">Loading...</h1>
+                    <p id="workoutDescription" class="subtitle"></p>
+                </div>
+                <button onclick="addExercises()" class="btn-primary">+ Add Exercises</button>
+            </div>
+
+            <div id="exercisesList" class="workout-exercises-list">
+                <div class="loading-spinner">
+                    <p>Loading exercises...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        checkAuth();
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        const workoutName = urlParams.get('name');
+
+        if (!workoutName) {
+            window.location.href = 'workouts.html';
+        }
+
+        async function loadWorkoutDetail() {
+            try {
+                const response = await fetch(`http://localhost:5000/api/workouts/${encodeURIComponent(workoutName)}`, {
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    document.getElementById('workoutName').textContent = data.workout_name;
+                    document.getElementById('workoutDescription').textContent = data.description || '';
+                    
+                    const container = document.getElementById('exercisesList');
+                    
+                    if (data.exercises.length === 0) {
+                        container.innerHTML = `
+                            <div class="empty-state">
+                                <h3>No exercises yet</h3>
+                                <p>Add exercises to start building your workout</p>
+                                <button onclick="addExercises()" class="btn-primary">Add Exercises</button>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    container.innerHTML = data.exercises.map((ex, index) => `
+                        <div class="workout-exercise-item">
+                            <div class="exercise-number">${index + 1}</div>
+                            <div class="exercise-info">
+                                <h3>${ex.name}</h3>
+                                <div class="exercise-meta">
+                                    <span class="badge">${ex.muscle}</span>
+                                    <span class="badge">${ex.equipment}</span>
+                                    <span class="difficulty-badge difficulty-${ex.difficulty}">Level ${ex.difficulty}</span>
+                                </div>
+                            </div>
+                            <button onclick="removeExercise('${ex.name.replace(/'/g, "\\'")}', this)" class="btn-icon-delete" title="Remove">
+                                ×
+                            </button>
+                        </div>
+                    `).join('');
+                    
+                } else if (response.status === 404) {
+                    document.getElementById('exercisesList').innerHTML = `
+                        <div class="error-state">
+                            <h3>Workout not found</h3>
+                            <a href="workouts.html" class="btn-primary">Back to Workouts</a>
+                        </div>
+                    `;
+                } else {
+                    throw new Error('Failed to load workout');
+                }
+            } catch (error) {
+                console.error('Error loading workout:', error);
+                document.getElementById('exercisesList').innerHTML = `
+                    <div class="error-state">
+                        <h3>Error loading workout</h3>
+                        <button onclick="loadWorkoutDetail()" class="btn-primary">Retry</button>
+                    </div>
+                `;
+            }
+        }
+
+        async function removeExercise(exerciseName, button) {
+            if (!confirm(`Remove "${exerciseName}" from workout?`)) return;
+            
+            try {
+                const response = await fetch(
+                    `http://localhost:5000/api/workouts/${encodeURIComponent(workoutName)}/exercises/${encodeURIComponent(exerciseName)}`,
+                    {
+                        method: 'DELETE',
+                        credentials: 'include'
+                    }
+                );
+                
+                if (response.ok) {
+                    showToast('Exercise removed');
+                    loadWorkoutDetail();
+                } else {
+                    showToast('Failed to remove exercise', 'error');
+                }
+            } catch (error) {
+                console.error('Error removing exercise:', error);
+                showToast('Connection error', 'error');
+            }
+        }
+
+        function addExercises() {
+            window.location.href = `exercises.html`;
+        }
+
+        async function loadUserInfo() {
+            try {
+                const response = await fetch('/api/user/profile', {
+                    credentials: 'include'
+                });
+                if (response.ok) {
+                    const profile = await response.json();
+                    document.getElementById('userGreeting').textContent = `Hi, ${profile.name.split(' ')[0]}`;
+                }
+            } catch (error) {
+                console.error('Error loading user info:', error);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => toast.classList.add('show'), 100);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+            e.preventDefault();
+            await fetch('/api/auth/logout', {
+                method: 'POST',
+                credentials: 'include'
+            });
+            window.location.href = '../index.html';
+        });
+
+        loadUserInfo();
+        loadWorkoutDetail();
+    </script>
+</body>
+</html>

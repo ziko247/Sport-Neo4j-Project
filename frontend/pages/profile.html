@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - FitGenius</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="logo"><a href="../index.html">💪 FitGenius</a></div>
+            <div class="nav-links">
+                <span id="userGreeting"></span>
+                <a href="dashboard.html">Dashboard</a>
+                <a href="profile.html">Profile</a>
+                <a href="exercises.html">Exercises</a>
+                <a href="workouts.html">Workouts</a>
+                <a href="#" id="logoutBtn" class="btn-nav">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="profile-container">
+        <div class="container">
+            <h1>Your Profile</h1>
+            
+            <div class="profile-section">
+                <h2>Personal Information</h2>
+                <form id="profileForm">
+                    <div class="form-group">
+                        <label for="name">Full Name</label>
+                        <input type="text" id="name" name="name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" disabled>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="age">Age</label>
+                            <input type="number" id="age" name="age" min="13" max="120">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="gender">Gender</label>
+                            <select id="gender" name="gender">
+                                <option value="">Select</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="fitness_level">Fitness Level</label>
+                        <select id="fitness_level" name="fitness_level" required>
+                            <option value="Beginner">Beginner - New to fitness</option>
+                            <option value="Intermediate">Intermediate - Regular workouts</option>
+                            <option value="Expert">Expert - Advanced training</option>
+                        </select>
+                    </div>
+                    
+                    <div id="profileMessage" class="message"></div>
+                    
+                    <button type="submit" class="btn-primary">Update Profile</button>
+                </form>
+            </div>
+
+            <div class="profile-section">
+                <h2>Focus Areas</h2>
+                <p>Select muscle groups you want to focus on for personalized recommendations</p>
+                
+                <div id="currentWeaknesses" class="tags-container">
+                    <p class="loading">Loading...</p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="muscleSelect">Add Focus Area</label>
+                    <div class="add-weakness-form">
+                        <select id="muscleSelect">
+                            <option value="">Loading muscles...</option>
+                        </select>
+                        <button type="button" id="addWeaknessBtn" class="btn-secondary">Add</button>
+                    </div>
+                </div>
+                
+                <div id="weaknessMessage" class="message"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        checkAuth();
+        let currentMuscles = [];
+
+        async function loadProfile() {
+            try {
+                const response = await fetch('/api/user/profile', {
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    const profile = await response.json();
+                    document.getElementById('name').value = profile.name || '';
+                    document.getElementById('email').value = profile.email || '';
+                    document.getElementById('age').value = profile.age || '';
+                    document.getElementById('gender').value = profile.gender || '';
+                    document.getElementById('fitness_level').value = profile.fitness_level || 'Intermediate';
+                    document.getElementById('userGreeting').textContent = `Hi, ${profile.name.split(' ')[0]}`;
+                    
+                    displayWeaknesses(profile.weaknesses);
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+            }
+        }
+
+        async function loadMuscles() {
+            try {
+                const response = await fetch('/api/exercises/muscles');
+                if (response.ok) {
+                    const data = await response.json();
+                    currentMuscles = data.muscles;
+                    const select = document.getElementById('muscleSelect');
+                    select.innerHTML = '<option value="">Select a muscle group</option>' +
+                        data.muscles.map(m => `<option value="${m}">${m}</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Error loading muscles:', error);
+            }
+        }
+
+        function displayWeaknesses(weaknesses) {
+            const container = document.getElementById('currentWeaknesses');
+            if (weaknesses.length > 0) {
+                container.innerHTML = weaknesses.map(w => 
+                    `<span class="tag">${w}</span>`
+                ).join('');
+            } else {
+                container.innerHTML = '<p>No focus areas set yet. Add some below!</p>';
+            }
+        }
+
+        // Update profile
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                name: document.getElementById('name').value,
+                age: document.getElementById('age').value ? parseInt(document.getElementById('age').value) : null,
+                gender: document.getElementById('gender').value || null,
+                fitness_level: document.getElementById('fitness_level').value
+            };
+            
+            try {
+                const response = await fetch('/api/user/profile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                const messageDiv = document.getElementById('profileMessage');
+                
+                if (response.ok) {
+                    messageDiv.textContent = 'Profile updated successfully!';
+                    messageDiv.className = 'message success';
+                    setTimeout(() => messageDiv.textContent = '', 3000);
+                } else {
+                    messageDiv.textContent = data.error || 'Update failed';
+                    messageDiv.className = 'message error';
+                }
+            } catch (error) {
+                const messageDiv = document.getElementById('profileMessage');
+                messageDiv.textContent = 'Connection error';
+                messageDiv.className = 'message error';
+            }
+        });
+
+        // Add weakness
+        document.getElementById('addWeaknessBtn').addEventListener('click', async () => {
+            const muscle = document.getElementById('muscleSelect').value;
+            if (!muscle) return;
+            
+            try {
+                const response = await fetch('/api/user/weaknesses', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ muscle })
+                });
+                
+                const messageDiv = document.getElementById('weaknessMessage');
+                
+                if (response.ok) {
+                    messageDiv.textContent = 'Focus area added!';
+                    messageDiv.className = 'message success';
+                    loadProfile(); // Reload to show updated weaknesses
+                    setTimeout(() => messageDiv.textContent = '', 3000);
+                } else {
+                    const data = await response.json();
+                    messageDiv.textContent = data.error || 'Failed to add';
+                    messageDiv.className = 'message error';
+                }
+            } catch (error) {
+                const messageDiv = document.getElementById('weaknessMessage');
+                messageDiv.textContent = 'Connection error';
+                messageDiv.className = 'message error';
+            }
+        });
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', async (e) => {
+            e.preventDefault();
+            await fetch('/api/auth/logout', {
+                method: 'POST',
+                credentials: 'include'
+            });
+            window.location.href = '../index.html';
+        });
+
+        loadProfile();
+        loadMuscles();
+    </script>
+</body>
+</html>
